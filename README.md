@@ -98,6 +98,7 @@ dashboard/
 
 | pattern | provider | env var |
 |---|---|---|
+| `claude-*` (e.g. `claude-sonnet-5-5`) | Anthropic | `ANTHROPIC_API_KEY` |
 | `gpt-*`, `o1*`, `o3*`, `o4*` | OpenAI | `OPENAI_API_KEY` |
 | `openai/*` | Groq | `GROQ_API_KEY` |
 | `cerebras/*` | Cerebras | `CEREBRAS_API_KEY` |
@@ -106,6 +107,12 @@ dashboard/
 | anything else | NVIDIA Build | `NVIDIA_API_KEY` |
 
 Pass any model id via `--model`; the right client is picked automatically.
+
+Claude models run with adaptive thinking at `ALIENBENCH_CLAUDE_EFFORT` (default `high`), with summarized reasoning recorded in each transcript, and each trial records its token usage and estimated cost. Use `--concurrency N` to run trials in parallel:
+
+```bash
+npm run run -- --models claude-sonnet-5-5,claude-opus-5-5 --concurrency 4
+```
 
 ## Adding a scenario
 

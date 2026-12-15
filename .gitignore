@@ -29,3 +29,4 @@ tasks/
 .claude/
 dashboard/public/grab.js
 alienbench-project.md
+.vercel

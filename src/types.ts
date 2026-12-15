@@ -67,5 +67,13 @@ export type RunResult = {
   startedAt: string;
   finishedAt: string;
   turns: Turn[];
+  /** Token usage and estimated cost (populated for Claude API models). */
+  usage?: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheWriteTokens: number;
+    cacheReadTokens: number;
+    costUSD: number;
+  };
   error?: string;
 };

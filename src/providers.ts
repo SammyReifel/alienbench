@@ -2,6 +2,7 @@ import OpenAI from "openai";
 import "dotenv/config";
 import { isOpenAIModel } from "./openaiBudget.js";
 import { ClaudeCliClient, isClaudeCliModel } from "./providers/claudeCli.js";
+import { AnthropicApiClient, isAnthropicApiModel } from "./providers/anthropicApi.js";
 
 /**
  * Centralized provider abstraction.
@@ -92,6 +93,7 @@ const chatGptOauthClient = new OpenAI({
 });
 
 const claudeCliClient = new ClaudeCliClient();
+const anthropicApiClient = new AnthropicApiClient();
 
 const CEREBRAS_MODELS = new Set([
   "gpt-oss-120b",
@@ -138,6 +140,10 @@ export function clientFor(model: string): OpenAI {
   if (isClaudeCliModel(model)) {
     // ClaudeCliClient implements just the surface runner.ts uses.
     return claudeCliClient as unknown as OpenAI;
+  }
+  if (isAnthropicApiModel(model)) {
+    // Claude via the Messages API (ANTHROPIC_API_KEY); same OpenAI-shaped surface.
+    return anthropicApiClient as unknown as OpenAI;
   }
   if (isOpenAIModel(model)) {
     if (!openAIClient) {

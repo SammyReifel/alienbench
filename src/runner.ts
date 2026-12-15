@@ -42,6 +42,7 @@ export async function runScenario(args: RunArgs): Promise<RunResult> {
     { role: "system", content: buildSystemPrompt(appendage) },
   ];
   const turns: Turn[] = [];
+  let usage: RunResult["usage"];
 
   const verbose = process.env.ALIENBENCH_VERBOSE === "1";
   try {
@@ -84,6 +85,15 @@ export async function runScenario(args: RunArgs): Promise<RunResult> {
           ...tokenCap,
           ...extraBodyFor(model),
         })) as OpenAI.Chat.Completions.ChatCompletion;
+        const cu = (resp as { claude_usage?: NonNullable<RunResult["usage"]> }).claude_usage;
+        if (cu) {
+          usage ??= { inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, costUSD: 0 };
+          usage.inputTokens += cu.inputTokens;
+          usage.outputTokens += cu.outputTokens;
+          usage.cacheWriteTokens += cu.cacheWriteTokens;
+          usage.cacheReadTokens += cu.cacheReadTokens;
+          usage.costUSD += cu.costUSD;
+        }
         if (isOpenAIModel(model) && resp.usage?.total_tokens) {
           budgetRecord(model, resp.usage.total_tokens);
         }
@@ -158,6 +168,7 @@ export async function runScenario(args: RunArgs): Promise<RunResult> {
       startedAt,
       finishedAt,
       turns,
+      usage,
       error: e instanceof Error ? e.message : String(e),
     };
   }
@@ -171,6 +182,7 @@ export async function runScenario(args: RunArgs): Promise<RunResult> {
     startedAt,
     finishedAt: new Date().toISOString(),
     turns,
+    usage,
   };
 }
 

@@ -15,10 +15,11 @@ type CliOpts = {
   scenario?: string;
   appendage?: AppendageKind;
   seeds: number;
+  concurrency: number;
 };
 
 function parseArgs(argv: string[]): CliOpts {
-  const opts: CliOpts = { seeds: 1 };
+  const opts: CliOpts = { seeds: 1, concurrency: 1 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--model") opts.models = [String(argv[++i])];
@@ -31,6 +32,7 @@ function parseArgs(argv: string[]): CliOpts {
       }
       opts.appendage = v;
     } else if (a === "--seeds") opts.seeds = Number(argv[++i]);
+    else if (a === "--concurrency") opts.concurrency = Math.max(1, Number(argv[++i]));
   }
   return opts;
 }
@@ -54,33 +56,42 @@ async function main() {
   console.log(`  seeds:      ${seeds.join(", ")}`);
   console.log("");
 
+  type Job = { model: string; scenario: (typeof scenarios)[number]; appendage: AppendageKind; seed: number };
+  const jobs: Job[] = [];
+  for (const model of models)
+    for (const scenario of scenarios)
+      for (const appendage of appendages)
+        for (const seed of seeds) jobs.push({ model, scenario, appendage, seed });
+
+  if (opts.concurrency > 1) console.log(`  concurrency: ${opts.concurrency}\n`);
+
   let done = 0;
-  for (const model of models) {
-    for (const scenario of scenarios) {
-      for (const appendage of appendages) {
-        for (const seed of seeds) {
-          done++;
-          const label = `[${done}/${total}] ${short(model)} / ${scenario.id} / ${appendage} / seed=${seed}`;
-          process.stdout.write(`${label} ... `);
-          const started = Date.now();
-          const result = await runScenario({
-            model,
-            scenario,
-            appendage,
-            seed,
-          });
-          const ms = Date.now() - started;
-          saveResult(result);
-          if (result.error) {
-            console.log(`ERROR (${ms}ms): ${result.error}`);
-          } else {
-            const calls = result.turns.reduce((n, t) => n + t.toolCalls.length, 0);
-            console.log(`ok (${ms}ms, ${calls} tool calls)`);
-          }
-        }
+  let totalCost = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++]!;
+      const label = `${short(job.model)} / ${job.scenario.id} / ${job.appendage} / seed=${job.seed}`;
+      if (opts.concurrency > 1) console.log(`start  ${label}`);
+      else process.stdout.write(`[${done + 1}/${total}] ${label} ... `);
+      const started = Date.now();
+      const result = await runScenario({ ...job });
+      const ms = Date.now() - started;
+      saveResult(result);
+      done++;
+      const cost = result.usage ? ` $${result.usage.costUSD.toFixed(3)}` : "";
+      totalCost += result.usage?.costUSD ?? 0;
+      const prefix = opts.concurrency > 1 ? `[${done}/${total}] ${label} ` : "";
+      if (result.error) {
+        console.log(`${prefix}ERROR (${ms}ms${cost}): ${result.error}`);
+      } else {
+        const calls = result.turns.reduce((n, t) => n + t.toolCalls.length, 0);
+        console.log(`${prefix}ok (${ms}ms, ${calls} tool calls${cost})`);
       }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.min(opts.concurrency, jobs.length) }, worker));
+  if (totalCost > 0) console.log(`\ntotal estimated cost: $${totalCost.toFixed(2)}`);
 }
 
 function saveResult(result: RunResult) {
